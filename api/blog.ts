@@ -102,7 +102,7 @@ export async function handleBlog(
   try {
     const posts = await supabaseRequest<StoredPublishedPost[]>(
       config,
-      `blog_posts?status=eq.published&published_at=not.is.null&published_at=lte.${encodeURIComponent(now.toISOString())}&select=slug,title,excerpt,category,content,published_at&order=published_at.desc&limit=50`,
+      `blog_posts?status=eq.published&published_at=not.is.null&published_at=lte.${encodeURIComponent(now.toISOString())}&select=slug,title,excerpt,category,content,published_at&order=published_at.desc&limit=100`,
     )
     const articles = posts.map(mapPublishedPost).filter((article): article is PublicBlogArticle => Boolean(article))
     return sendJson(res, 200, { articles })
