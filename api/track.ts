@@ -14,6 +14,7 @@ interface TrackPayload {
   event_source_url?: unknown
   fbp?: unknown
   fbc?: unknown
+  external_id?: unknown
   em?: unknown
   ph?: unknown
   fn?: unknown
@@ -46,11 +47,16 @@ function asString(value: unknown): string | undefined {
   return typeof value === 'string' && value ? value : undefined
 }
 
+function headerValue(value: string | string[] | undefined): string | undefined {
+  const raw = Array.isArray(value) ? value[0] : value
+  return raw?.trim() || undefined
+}
+
+/** Cadeia de proxy: primeiro salto do x-forwarded-for, depois x-real-ip, por fim o socket. */
 function clientIp(req: VercelRequest): string | undefined {
   const forwarded = req.headers['x-forwarded-for']
-  if (typeof forwarded === 'string') return forwarded.split(',')[0]?.trim()
-  if (Array.isArray(forwarded)) return forwarded[0]
-  return undefined
+  const firstHop = (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(',')[0]
+  return firstHop?.trim() || headerValue(req.headers['x-real-ip']) || req.socket?.remoteAddress?.trim() || undefined
 }
 
 function parseBody(raw: unknown): TrackPayload | null {
@@ -106,6 +112,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
   if (fbp) userData.fbp = fbp
   const fbc = asString(body.fbc)
   if (fbc) userData.fbc = fbc
+
+  // Identidade própria do site: o mesmo UUID que o pixel usa como external_id.
+  const externalId = asString(body.external_id)?.trim().toLowerCase()
+  if (externalId) userData.external_id = sha256(externalId)
 
   const ip = clientIp(req)
   if (ip) userData.client_ip_address = ip

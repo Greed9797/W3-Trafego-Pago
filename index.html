@@ -68,6 +68,124 @@
         "serviceType": "Gestão de tráfego pago para e-commerce"
       }
     </script>
+    <!-- Identidade do visitante: roda antes de qualquer tracker para capturar o fbclid. -->
+    <script id="w3-meta-identity">
+      ;(function () {
+        var ID_KEY = 'w3-vid'
+        var FBC_KEY = 'w3-fbc'
+        var memory = {}
+
+        function available(kind) {
+          var store
+          try {
+            store = kind === 'session' ? sessionStorage : localStorage
+          } catch (_) {
+            return null
+          }
+          if (!store) return null
+          try {
+            store.setItem('__w3_probe', '1')
+            if (typeof store.removeItem === 'function') store.removeItem('__w3_probe')
+            return store
+          } catch (_) {
+            return null
+          }
+        }
+
+        var local = available('local')
+        var session = available('session')
+
+        function read(key) {
+          var stores = [local, session]
+          for (var i = 0; i < stores.length; i++) {
+            if (!stores[i]) continue
+            try {
+              var value = stores[i].getItem(key)
+              if (value !== null && value !== undefined && value !== '') return value
+            } catch (_) {}
+          }
+          return Object.prototype.hasOwnProperty.call(memory, key) ? memory[key] : null
+        }
+
+        function write(key, value) {
+          memory[key] = value
+          var stores = [local, session]
+          for (var i = 0; i < stores.length; i++) {
+            if (!stores[i]) continue
+            try {
+              stores[i].setItem(key, value)
+              return
+            } catch (_) {}
+          }
+        }
+
+        function cookie(name) {
+          if (typeof document === 'undefined' || !document || !document.cookie) return ''
+          var match = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)')
+          return match ? decodeURIComponent(match[2]) : ''
+        }
+
+        function uuid() {
+          try {
+            if (typeof crypto !== 'undefined' && crypto && typeof crypto.randomUUID === 'function')
+              return crypto.randomUUID()
+          } catch (_) {}
+          var out = ''
+          for (var i = 0; i < 36; i++) {
+            if (i === 8 || i === 13 || i === 18 || i === 23) {
+              out += '-'
+              continue
+            }
+            if (i === 14) {
+              out += '4'
+              continue
+            }
+            var digit = (Math.random() * 16) | 0
+            if (i === 19) digit = (digit & 3) | 8
+            out += digit.toString(16)
+          }
+          return out
+        }
+
+        function href() {
+          try {
+            return (window.location && window.location.href) || ''
+          } catch (_) {
+            return ''
+          }
+        }
+
+        function fbclid() {
+          var match = href().match(/[?&#]fbclid=([^&#]+)/)
+          return match ? decodeURIComponent(match[1]) : ''
+        }
+
+        var externalId = read(ID_KEY)
+        if (!externalId) {
+          externalId = uuid()
+          write(ID_KEY, externalId)
+        }
+
+        window.w3Meta = {
+          externalId: externalId,
+          fbp: function () {
+            return cookie('_fbp')
+          },
+          fbc: function () {
+            var fromCookie = cookie('_fbc')
+            if (fromCookie) return fromCookie
+            var saved = read(FBC_KEY)
+            if (saved) return saved
+            var click = fbclid()
+            if (!click) return ''
+            // fb.1.<timestamp da primeira visita>.<fbclid> — formato exigido pela Meta.
+            var value = 'fb.1.' + Date.now() + '.' + click
+            write(FBC_KEY, value)
+            return value
+          },
+        }
+      })()
+    </script>
     <!-- Meta Pixel — ID vem de VITE_META_PIXEL_ID no build -->
     <script>
       (function () {

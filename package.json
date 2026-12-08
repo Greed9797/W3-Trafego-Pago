@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "test:autoblog": "tsx --test tests/*.test.ts",
+    "test:tracking": "tsx --test tests/api-track.test.ts tests/meta-identity.test.ts tests/tracking.test.ts",
     "preview": "vite preview"
   },
   "dependencies": {
