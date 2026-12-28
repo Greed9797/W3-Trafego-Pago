@@ -1,6 +1,5 @@
 import { useEffect, useMemo } from 'react'
 import landingPage from '@/legacy/landing.html?raw'
-import { N8N_WEBHOOK_URL } from '@/lib/constants'
 import { lenis } from '@/lib/lenis'
 import { capiTrack } from '@/lib/tracking'
 
@@ -22,32 +21,11 @@ interface LeadData {
   platform: string
 }
 
-// O CRM recebe leads do Meta Lead Ads com as faixas em minúsculo e underscore.
-// As faixas desta landing são mais estreitas que as do CRM, então cada uma cai no
-// balde do CRM que contém o seu ponto médio — lead de anúncio e lead da landing
-// continuam filtráveis juntos. `faturamento_faixa` leva o rótulo exato do form.
-const CRM_REVENUE: Record<string, string> = {
-  'ate-20k': 'Até R$20 mil ao mês',
-  '20k-50k': 'R$20 mil a R$50 mil ao mês',
-  '50k-100k': 'R$50 mil a R$200 mil ao mês',
-  '100k-300k': 'R$50 mil a R$200 mil ao mês',
-  'acima-300k': 'R$200 mil a R$1 milhão ao mês',
-}
-
-function toCrmValue(label: string): string {
-  return label.toLowerCase().replace(/ /g, '_')
-}
-
 // E.164, igual aos leads do Meta. Número nacional (10-11 dígitos) recebe o DDI;
 // acima disso o DDI já veio.
 function toE164(value: string): string {
   const d = value.replace(/\D/g, '')
   return d.length >= 12 ? `+${d}` : `+55${d}`
-}
-
-function normalizeSite(value: string): string {
-  const t = value.trim()
-  return /^https?:\/\//i.test(t) ? t : `https://${t}`
 }
 
 function normalizeMarkup(value: string): string {
@@ -387,28 +365,11 @@ export function LegacyLanding() {
       submitButton.disabled = true
       submitButton.textContent = 'Enviando…'
 
-      const siteUrl = normalizeSite(data.store)
-      const revenueLabel = CRM_REVENUE[data.revenue] ?? data.revenue
-
       try {
-        // urlencoded = "simple request": sem preflight CORS (o webhook N8N não
-        // responde OPTIONS). O workflow "Landing page -> Tráfego Pago CRM" só
-        // repassa uma allowlist de chaves; `email`, `plataforma` e
-        // `faturamento_faixa` só chegam ao CRM depois de entrarem nessa lista.
-        if (!N8N_WEBHOOK_URL) throw new Error('webhook não configurado')
-
-        const response = await fetch(N8N_WEBHOOK_URL, {
+        const response = await fetch('/api/lead', {
           method: 'POST',
-          body: new URLSearchParams({
-            nome: data.fullName.trim(),
-            telefone: toE164(data.whatsapp),
-            site: siteUrl,
-            faturamento: toCrmValue(revenueLabel),
-            faturamento_faixa: data.revenue,
-            email: data.email.trim().toLowerCase(),
-            plataforma: data.platform,
-            origem: 'Landing W3 Tráfego Pago',
-          }),
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
           keepalive: true,
         })
         if (!response.ok) throw new Error(`status ${response.status}`)
